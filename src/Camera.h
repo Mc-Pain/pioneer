@@ -27,6 +27,24 @@ namespace Graphics {
 	class Renderer;
 } // namespace Graphics
 
+struct Effect {
+	Effect(Graphics::RenderTarget *_target, Graphics::MeshObject *_mesh, Graphics::Material *_material)
+	{
+		target = _target;
+		mesh = _mesh;
+		material = _material;
+	}
+	Effect(const Effect &other) {
+		target = other.target;
+		mesh = other.mesh;
+		material = other.material;
+	}
+
+	Graphics::RenderTarget *target;
+	Graphics::MeshObject *mesh;
+	Graphics::Material *material;
+};
+
 class CameraContext : public RefCounted {
 public:
 	// camera for rendering to width x height with view frustum properties
@@ -91,6 +109,8 @@ private:
 class Camera {
 public:
 	Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *renderer);
+	Effect AddEffect(const char *shader, Graphics::RenderTarget *target);
+	void AddBindings(Graphics::Material *material, const std::vector<std::pair<size_t, Graphics::Texture *>> tex_bindings);
 
 	const CameraContext *GetContext() const { return m_context.Get(); }
 
@@ -186,9 +206,8 @@ private:
 	std::vector<Body*> m_spaceStations;
 	std::vector<LightSource> m_lightSources;
 
+	std::vector<Effect> m_effectChain;
 	std::unique_ptr<Graphics::RenderTarget> m_worldTarget;
-	std::unique_ptr<Graphics::MeshObject> m_worldMesh;
-	std::unique_ptr<Graphics::Material> m_worldMat;
 };
 
 #endif

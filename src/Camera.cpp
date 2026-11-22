@@ -115,30 +115,76 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 	m_context(context),
 	m_renderer(renderer)
 {
-	{
-		Graphics::MaterialDescriptor desc;
-		desc.textures = 1;
+	Graphics::MaterialDescriptor desc;
+	desc.textures = 1;
 
-		Graphics::RenderStateDesc rsd;
-		rsd.blendMode = Graphics::BLEND_ALPHA_ONE;
-		rsd.depthWrite = false;
-		rsd.primitiveType = Graphics::POINTS;
+	Graphics::RenderStateDesc rsd;
+	rsd.blendMode = Graphics::BLEND_ALPHA_ONE;
+	rsd.depthWrite = false;
+	rsd.primitiveType = Graphics::POINTS;
 
-		Graphics::VertexFormatDesc vfmt = Graphics::VertexFormatDesc::FromAttribSet(Graphics::ATTRIB_POSITION | Graphics::ATTRIB_NORMAL);
+	Graphics::VertexFormatDesc vfmt = Graphics::VertexFormatDesc::FromAttribSet(Graphics::ATTRIB_POSITION | Graphics::ATTRIB_NORMAL);
 
-		m_billboardMaterial.reset(m_renderer->CreateMaterial("billboards", desc, rsd, vfmt));
-		m_billboardMaterial->SetTexture("texture0"_hash,
-			Graphics::TextureBuilder::Billboard("textures/planet_billboard.dds").GetOrCreateTexture(m_renderer, "billboard"));
-	}
+	m_billboardMaterial.reset(m_renderer->CreateMaterial("billboards", desc, rsd, vfmt));
+	m_billboardMaterial->SetTexture("texture0"_hash,
+		Graphics::TextureBuilder::Billboard("textures/planet_billboard.dds").GetOrCreateTexture(m_renderer, "billboard"));
 
-	//m_worldTarget.reset(m_renderer->CreateRenderTarget(m_renderer->GetRenderTarget()->GetDesc()));
-	m_worldTarget.reset(m_renderer->CreateRenderTarget({
+	Graphics::RenderTargetDesc rtDesc = {
 		Uint16(m_renderer->GetWindowWidth()),
 		Uint16(m_renderer->GetWindowHeight()),
 		Graphics::TEXTURE_RGBA_8888,
 		Graphics::TEXTURE_DEPTH,
 		true
-	}));
+	};
+	m_worldTarget.reset(m_renderer->CreateRenderTarget(rtDesc));
+#if 0
+	Effect grayscale = AddEffect("grayscale", m_renderer->GetRenderTarget());
+	AddBindings(grayscale.material, {
+		std::make_pair("texture0"_hash, m_worldTarget->GetColorTexture())
+	});
+#else
+	Effect bloom_filter = AddEffect("bloom_filter", nullptr);
+	AddBindings(bloom_filter.material, {
+		std::make_pair("texture0"_hash, m_worldTarget->GetColorTexture())
+	});
+
+	Effect last = bloom_filter;
+	Graphics::Texture *src = bloom_filter.target->GetColorTexture();
+	for (int i = 0; i < 20; ++i) {
+		last = AddEffect("gauss_blur", nullptr);
+		AddBindings(last.material, {
+			std::make_pair("texture0"_hash, src)
+		});
+		last.material->SetPushConstant("horizontal"_hash, i % 2);
+		src = last.target->GetColorTexture();
+	}
+
+	Effect bloom_add = AddEffect("bloom_add", m_renderer->GetRenderTarget());
+	AddBindings(bloom_add.material, {
+		std::make_pair("texture0"_hash, m_worldTarget->GetColorTexture()),
+		std::make_pair("texture1"_hash, last.target->GetColorTexture())
+	});
+#endif
+}
+
+void Camera::AddBindings(Graphics::Material *material, const std::vector<std::pair<size_t, Graphics::Texture *>> tex_bindings)
+{
+	for (std::pair<size_t, Graphics::Texture *> binding : tex_bindings) {
+		material->SetTexture(binding.first, binding.second);
+	}
+}
+
+Effect Camera::AddEffect(const char *shader, Graphics::RenderTarget *target)
+{
+	if (!target) {
+		target = m_renderer->CreateRenderTarget({
+			Uint16(m_renderer->GetWindowWidth()),
+			Uint16(m_renderer->GetWindowHeight()),
+			Graphics::TEXTURE_RGBA_8888,
+			Graphics::TEXTURE_DEPTH,
+			true
+		});
+	}
 
 	int w = m_renderer->GetWindowWidth();
 	int h = m_renderer->GetWindowHeight();
@@ -147,19 +193,21 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 	vertices.Add(vector3f(  w,   h, 0.f), vector2f(1.f, 0.f));
 	vertices.Add(vector3f(0.f, 0.f, 0.f), vector2f(0.f, 1.f));
 	vertices.Add(vector3f(  w, 0.f, 0.f), vector2f(1.f, 1.f));
-	m_worldMesh.reset(m_renderer->CreateMeshObjectFromArray(&vertices));
+	Graphics::MeshObject *mesh = m_renderer->CreateMeshObjectFromArray(&vertices);
 
-	{
-		Graphics::MaterialDescriptor desc;
-		desc.textures = 1;
+	Graphics::MaterialDescriptor desc;
+	desc.textures = 1;
 
-		Graphics::RenderStateDesc rsd;
-		rsd.primitiveType = Graphics::TRIANGLE_STRIP;
-		rsd.blendMode = Graphics::BLEND_ALPHA;
-		rsd.cullMode = Graphics::CULL_NONE;
+	Graphics::RenderStateDesc rsd;
+	rsd.primitiveType = Graphics::TRIANGLE_STRIP;
+	rsd.blendMode = Graphics::BLEND_ALPHA;
+	rsd.cullMode = Graphics::CULL_NONE;
+	Graphics::Material *material = m_renderer->CreateMaterial(shader, desc, rsd, mesh->GetFormat());
 
-		m_worldMat.reset(m_renderer->CreateMaterial("grayscale", desc, rsd, m_worldMesh->GetFormat()));
-	}
+	Effect effect(target, mesh, material);
+	m_effectChain.push_back(effect);
+
+	return effect;
 }
 
 static void position_system_lights(Frame *camFrame, Frame *frame, std::vector<Camera::LightSource> &lights)
@@ -330,7 +378,6 @@ void Camera::Draw(const Body *excludeBody)
 
 	Graphics::VertexArray billboards(Graphics::ATTRIB_POSITION | Graphics::ATTRIB_NORMAL);
 
-	RenderTarget* oldTarget = m_renderer->GetRenderTarget();
 	m_renderer->SetRenderTarget(m_worldTarget.get());
 	m_renderer->ClearScreen();
 
@@ -367,16 +414,17 @@ void Camera::Draw(const Body *excludeBody)
 	}
 	SfxManager::RenderAll(m_renderer, rootFrameId, camFrameId, illuminationFactor);
 
-	m_renderer->SetRenderTarget(oldTarget);
+	for (auto effect : m_effectChain) {
+		m_renderer->SetRenderTarget(effect.target);
 
-	m_renderer->SetProjection(matrix4x4f::OrthoFrustum(0, m_renderer->GetWindowWidth(), m_renderer->GetWindowHeight(), 0, 0, 1));
-	m_renderer->SetTransform(matrix4x4f::Identity);
+		m_renderer->SetProjection(matrix4x4f::OrthoFrustum(0, m_renderer->GetWindowWidth(), m_renderer->GetWindowHeight(), 0, 0, 1));
+		m_renderer->SetTransform(matrix4x4f::Identity);
 
-	m_worldMat->SetTexture("texture0"_hash, m_worldTarget->GetColorTexture());
-	m_renderer->DrawMesh(m_worldMesh.get(), m_worldMat.get());
+		m_renderer->DrawMesh(effect.mesh, effect.material);
 
-	m_renderer->SetProjection(m_context->GetProjectionMatrix());
-	m_renderer->SetTransform(matrix4x4f::Identity);
+		m_renderer->SetProjection(m_context->GetProjectionMatrix());
+		m_renderer->SetTransform(matrix4x4f::Identity);
+	}
 }
 
 // Calculates the ambiently and directly lit portions of the lighting model taking into account the atmosphere and sun positions at a given location
