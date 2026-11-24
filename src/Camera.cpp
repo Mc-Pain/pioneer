@@ -137,12 +137,6 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 		true
 	};
 	m_worldTarget.reset(m_renderer->CreateRenderTarget(rtDesc));
-#if 0
-	Effect grayscale = AddEffect("grayscale", m_renderer->GetRenderTarget());
-	AddBindings(grayscale.material, {
-		std::make_pair("texture0"_hash, m_worldTarget->GetColorTexture())
-	});
-#else
 	Effect bloom_filter = AddEffect("bloom_filter", nullptr);
 	AddBindings(bloom_filter.material, {
 		std::make_pair("texture0"_hash, m_worldTarget->GetColorTexture())
@@ -159,12 +153,21 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 		src = last.target->GetColorTexture();
 	}
 
-	Effect bloom_add = AddEffect("bloom_add", m_renderer->GetRenderTarget());
+	Effect chromatic_aberration = AddEffect("chromatic_aberration", nullptr);
+	AddBindings(chromatic_aberration.material, {
+		std::make_pair("texture0"_hash, last.target->GetColorTexture())
+	});
+
+	Effect bloom_add = AddEffect("bloom_add", nullptr);
 	AddBindings(bloom_add.material, {
 		std::make_pair("texture0"_hash, m_worldTarget->GetColorTexture()),
-		std::make_pair("texture1"_hash, last.target->GetColorTexture())
+		std::make_pair("texture1"_hash, chromatic_aberration.target->GetColorTexture())
 	});
-#endif
+
+	Effect grayscale = AddEffect("grayscale", m_renderer->GetRenderTarget());
+	AddBindings(grayscale.material, {
+		std::make_pair("texture0"_hash, bloom_add.target->GetColorTexture())
+	});
 }
 
 void Camera::AddBindings(Graphics::Material *material, const std::vector<std::pair<size_t, Graphics::Texture *>> tex_bindings)
