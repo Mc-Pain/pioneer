@@ -14,10 +14,10 @@ namespace Graphics {
 
 		class RenderTarget : public Graphics::RenderTarget {
 		public:
-			virtual Texture *GetColorTexture() const { return m_colorTexture.Get(); }
+			virtual Texture *GetColorTexture(const Uint32 index = 0) const { return m_colorTexture[index].Get(); }
 			virtual Texture *GetDepthTexture() const { return m_depthTexture.Get(); }
-			void SetCubeFaceTexture(const Uint32 face, Texture *t) final { m_colorTexture.Reset(t); }
-			virtual void SetColorTexture(Texture *t) { m_colorTexture.Reset(t); }
+			void SetCubeFaceTexture(const Uint32 face, Texture *t) final { m_colorTexture[0].Reset(t); }
+			virtual void SetColorTexture(Texture *t, const Uint32 index = 0) { m_colorTexture[index].Reset(t); }
 			virtual void SetDepthTexture(Texture *t) { m_depthTexture.Reset(t); }
 
 		protected:
@@ -26,7 +26,7 @@ namespace Graphics {
 				Graphics::RenderTarget(d) {}
 
 		private:
-			RefCountedPtr<Texture> m_colorTexture;
+			RefCountedPtr<Texture> m_colorTexture[16];
 			RefCountedPtr<Texture> m_depthTexture;
 		};
 

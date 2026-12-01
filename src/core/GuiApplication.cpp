@@ -50,9 +50,10 @@ void GuiApplication::EndFrame()
 
 Graphics::RenderTarget *GuiApplication::CreateRenderTarget(const Graphics::Settings &settings)
 {
+	Graphics::TextureFormat txFormat[16] = {Graphics::TEXTURE_RGBA_8888};
 	Graphics::RenderTargetDesc rtDesc = {
 		uint16_t(settings.width), uint16_t(settings.height),
-		Graphics::TEXTURE_RGBA_8888,
+		txFormat,
 		Graphics::TEXTURE_DEPTH, true,
 		uint16_t(settings.requestedSamples)
 	};

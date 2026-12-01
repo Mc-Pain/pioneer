@@ -661,9 +661,10 @@ void SectorMap::CreateRenderTarget()
 	if (m_renderTarget)
 		m_renderTarget.reset();
 
+	Graphics::TextureFormat txFormat[16] = {Graphics::TEXTURE_RGBA_8888};
 	Graphics::RenderTargetDesc rtDesc{
 		uint16_t(m_size.x), uint16_t(m_size.y),
-		Graphics::TextureFormat::TEXTURE_RGBA_8888,
+		txFormat,
 		Graphics::TextureFormat::TEXTURE_DEPTH, true
 	};
 

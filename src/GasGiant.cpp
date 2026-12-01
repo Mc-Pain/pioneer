@@ -786,10 +786,11 @@ void GasGiant::CreateRenderTarget(const Uint16 width, const Uint16 height)
 
 	// Complete the RT description so we can request a buffer.
 	// NB: we don't want it to create use a texture because we share it with the textured quad created above.
+	Graphics::TextureFormat txFormat[16] = {Graphics::TEXTURE_NONE}; // don't create a texture
 	Graphics::RenderTargetDesc rtDesc(
 		width,
 		height,
-		Graphics::TEXTURE_NONE, // don't create a texture
+		txFormat,
 		Graphics::TEXTURE_NONE, // don't create a depth buffer
 		false);
 	s_renderTarget = Pi::renderer->CreateRenderTarget(rtDesc);

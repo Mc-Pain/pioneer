@@ -1,0 +1,14 @@
+## Copyright © 2008-2026 Pioneer Developers. See AUTHORS.txt for details
+## Licensed under the terms of the GPL v3. See licenses/GPL-3.txt
+
+Shader deferred
+
+Texture sampler2D texture_albedo
+Texture sampler2D texture_specular
+Texture sampler2D texture_glow
+Texture sampler2D texture_normal
+Texture sampler2D texture_position
+Buffer DrawData binding=1
+
+Vertex "deferred.vert"
+Fragment "deferred.frag"

@@ -18,18 +18,21 @@ namespace Graphics {
 	// Specifying a depth format with no allowDepthTexture will create a depth buffer
 	// fixed to this rendertarget
 	struct RenderTargetDesc {
-		RenderTargetDesc(Uint16 _width, Uint16 _height, TextureFormat _colorFormat, TextureFormat _depthFormat, bool _allowDepthTexture = false, Uint16 _samples = 0) :
+		RenderTargetDesc(Uint16 _width, Uint16 _height, TextureFormat _colorFormat[16], TextureFormat _depthFormat, bool _allowDepthTexture = false, Uint16 _samples = 0) :
 			width(_width),
 			height(_height),
-			colorFormat(_colorFormat),
 			depthFormat(_depthFormat),
 			allowDepthTexture(_allowDepthTexture),
 			numSamples(_samples)
-		{}
+		{
+			for (Uint32 i = 0; i < 16; ++i) {
+				colorFormat[i] = _colorFormat[i];
+			}
+		}
 
 		Uint16 width;
 		Uint16 height;
-		TextureFormat colorFormat;
+		TextureFormat colorFormat[16];
 		TextureFormat depthFormat;
 		bool allowDepthTexture;
 		Uint16 numSamples;
@@ -39,7 +42,7 @@ namespace Graphics {
 	public:
 		virtual ~RenderTarget() {}
 
-		virtual Texture *GetColorTexture() const = 0;
+		virtual Texture *GetColorTexture(const Uint32 = 0) const = 0;
 		virtual Texture *GetDepthTexture() const = 0;
 
 		//Replace the texture attachment, or pass zero to detach
@@ -48,7 +51,7 @@ namespace Graphics {
 		//Setting a depth texture is not allowed if the render target is not
 		//created with allowDepthTexture
 		virtual void SetCubeFaceTexture(const Uint32, Texture *) = 0;
-		virtual void SetColorTexture(Texture *) = 0;
+		virtual void SetColorTexture(Texture *, const Uint32 = 0) = 0;
 		virtual void SetDepthTexture(Texture *) = 0;
 
 		const RenderTargetDesc &GetDesc() const { return m_desc; }

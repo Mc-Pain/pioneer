@@ -129,14 +129,32 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 	m_billboardMaterial->SetTexture("texture0"_hash,
 		Graphics::TextureBuilder::Billboard("textures/planet_billboard.dds").GetOrCreateTexture(m_renderer, "billboard"));
 
+	Graphics::TextureFormat txFormat[16] = {
+		Graphics::TEXTURE_RGBA_8888,
+		Graphics::TEXTURE_RGBA_8888,
+		Graphics::TEXTURE_RGBA_8888,
+		Graphics::TEXTURE_RGBA32F,
+		Graphics::TEXTURE_RGBA32F,
+	};
 	Graphics::RenderTargetDesc rtDesc = {
 		Uint16(m_renderer->GetWindowWidth()),
 		Uint16(m_renderer->GetWindowHeight()),
-		Graphics::TEXTURE_RGBA_8888,
+		txFormat,
 		Graphics::TEXTURE_DEPTH,
 		true
 	};
 	m_worldTarget.reset(m_renderer->CreateRenderTarget(rtDesc));
+
+	Effect deferred_shading = AddEffect("deferred", m_renderer->GetRenderTarget());
+	AddBindings(deferred_shading.material, {
+		std::make_pair("texture_albedo"_hash, m_worldTarget->GetColorTexture(0)),
+		std::make_pair("texture_specular"_hash, m_worldTarget->GetColorTexture(1)),
+		std::make_pair("texture_glow"_hash, m_worldTarget->GetColorTexture(2)),
+		std::make_pair("texture_normal"_hash, m_worldTarget->GetColorTexture(3)),
+		std::make_pair("texture_position"_hash, m_worldTarget->GetColorTexture(4)),
+	});
+
+	/*
 	Effect bloom_filter = AddEffect("bloom_filter", nullptr);
 	AddBindings(bloom_filter.material, {
 		std::make_pair("texture0"_hash, m_worldTarget->GetColorTexture())
@@ -168,6 +186,7 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 	AddBindings(grayscale.material, {
 		std::make_pair("texture0"_hash, bloom_add.target->GetColorTexture())
 	});
+	*/
 }
 
 void Camera::AddBindings(Graphics::Material *material, const std::vector<std::pair<size_t, Graphics::Texture *>> tex_bindings)
@@ -180,10 +199,11 @@ void Camera::AddBindings(Graphics::Material *material, const std::vector<std::pa
 Effect Camera::AddEffect(const char *shader, Graphics::RenderTarget *target)
 {
 	if (!target) {
+		Graphics::TextureFormat txFormat[16] = {Graphics::TEXTURE_RGBA_8888};
 		target = m_renderer->CreateRenderTarget({
 			Uint16(m_renderer->GetWindowWidth()),
 			Uint16(m_renderer->GetWindowHeight()),
-			Graphics::TEXTURE_RGBA_8888,
+			txFormat,
 			Graphics::TEXTURE_DEPTH,
 			true
 		});
@@ -200,6 +220,7 @@ Effect Camera::AddEffect(const char *shader, Graphics::RenderTarget *target)
 
 	Graphics::MaterialDescriptor desc;
 	desc.textures = 1;
+	desc.lighting = true;
 
 	Graphics::RenderStateDesc rsd;
 	rsd.primitiveType = Graphics::TRIANGLE_STRIP;

@@ -50,9 +50,9 @@ namespace Graphics {
 				glDeleteRenderbuffers(1, &m_depthRenderBuffer);
 		}
 
-		Texture *RenderTarget::GetColorTexture() const
+		Texture *RenderTarget::GetColorTexture(const Uint32 index) const
 		{
-			return m_colorTexture.Get();
+			return m_colorTexture[index].Get();
 		}
 
 		Texture *RenderTarget::GetDepthTexture() const
@@ -67,18 +67,18 @@ namespace Graphics {
 			//texture format should match the intended fbo format (aka. the one attached first)
 			GLuint texId = t ? static_cast<TextureGL *>(t)->GetTextureID() : 0;
 			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, texId, 0);
-			m_colorTexture.Reset(t);
+			m_colorTexture[0].Reset(t);
 		}
 
-		void RenderTarget::SetColorTexture(Texture *t)
+		void RenderTarget::SetColorTexture(Texture *t, const Uint32 index)
 		{
 			ScopedActive binding(m_renderer->GetStateCache(), this);
 
 			//texture format should match the intended fbo format (aka. the one attached first)
 			GLuint texId = t ? static_cast<TextureGL *>(t)->GetTextureID() : 0;
-			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-				GetDesc().numSamples ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D, texId, 0);
-			m_colorTexture.Reset(t);
+			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + index,
+								   GetDesc().numSamples ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D, texId, 0);
+			m_colorTexture[index].Reset(t);
 		}
 
 		void RenderTarget::SetDepthTexture(Texture *t)
@@ -89,7 +89,7 @@ namespace Graphics {
 
 			GLuint texId = t ? static_cast<TextureGL *>(t)->GetTextureID() : 0;
 			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
-				GetDesc().numSamples ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D, texId, 0);
+								   GetDesc().numSamples ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D, texId, 0);
 			m_depthTexture.Reset(t);
 		}
 

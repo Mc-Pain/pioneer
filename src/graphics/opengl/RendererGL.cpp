@@ -1068,20 +1068,26 @@ namespace Graphics {
 		CheckRenderErrors(__FUNCTION__, __LINE__);
 		m_renderStateCache->SetRenderTarget(rt);
 
-		if (desc.colorFormat != TEXTURE_NONE) {
-			Graphics::TextureDescriptor cdesc(
-				desc.colorFormat,
-				vector3f(desc.width, desc.height, 0.0f),
-				vector2f(desc.width, desc.height),
-				LINEAR_CLAMP,
-				false,
-				false,
-				false,
-				0, Graphics::TEXTURE_2D);
-			OGL::TextureGL *colorTex = new OGL::TextureGL(cdesc, false, false, desc.numSamples);
-			rt->SetColorTexture(colorTex);
-			CHECKERRORS();
+		std::vector<unsigned int> colorAttachments;
+		for (Uint32 i = 0; i < 15; ++i) {
+			if (desc.colorFormat[i] != TEXTURE_NONE) {
+				Graphics::TextureDescriptor cdesc(
+					desc.colorFormat[i],
+					vector3f(desc.width, desc.height, 0.0f),
+					vector2f(desc.width, desc.height),
+					LINEAR_CLAMP,
+					false,
+					false,
+					false,
+					0, Graphics::TEXTURE_2D);
+				OGL::TextureGL *colorTex = new OGL::TextureGL(cdesc, false, false, desc.numSamples);
+				rt->SetColorTexture(colorTex, i);
+				CHECKERRORS();
+
+				colorAttachments.push_back(GL_COLOR_ATTACHMENT0 + i);
+			}
 		}
+
 		if (desc.depthFormat != TEXTURE_NONE) {
 			if (desc.allowDepthTexture) {
 				Graphics::TextureDescriptor ddesc(
@@ -1101,9 +1107,14 @@ namespace Graphics {
 			}
 		}
 
+		// given more than one color attachments or single not equal to attachment0 - this to be called explicitly
+		if (colorAttachments.size() != 1 || colorAttachments[0] != GL_COLOR_ATTACHMENT0) {
+			glDrawBuffers(colorAttachments.size(), colorAttachments.data());
+		}
+
 		CheckRenderErrors(__FUNCTION__, __LINE__);
 
-		if (desc.colorFormat != TEXTURE_NONE && desc.depthFormat != TEXTURE_NONE && !rt->CheckStatus()) {
+		if (desc.colorFormat[0] != TEXTURE_NONE && desc.depthFormat != TEXTURE_NONE && !rt->CheckStatus()) {
 			GLuint status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
 			Log::Error("Unable to create complete render target. (Error: {})\n"
 					   "Does your graphics driver support multisample anti-aliasing?\n"

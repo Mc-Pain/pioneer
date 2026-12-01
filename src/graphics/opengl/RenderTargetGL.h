@@ -28,10 +28,10 @@ namespace Graphics {
 			};
 
 			~RenderTarget();
-			Texture *GetColorTexture() const final;
+			Texture *GetColorTexture(const Uint32 = 0) const final;
 			Texture *GetDepthTexture() const final;
 			void SetCubeFaceTexture(const Uint32 face, Texture *t) final;
-			void SetColorTexture(Texture *) final;
+			void SetColorTexture(Texture *, const Uint32 = 0) final;
 			void SetDepthTexture(Texture *) final;
 
 		protected:
@@ -51,7 +51,7 @@ namespace Graphics {
 			GLuint m_fbo;
 			GLuint m_depthRenderBuffer;
 
-			RefCountedPtr<Texture> m_colorTexture;
+			RefCountedPtr<Texture> m_colorTexture[16];
 			RefCountedPtr<Texture> m_depthTexture;
 		};
 

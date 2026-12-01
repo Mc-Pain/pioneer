@@ -38,9 +38,10 @@ void ModelSpinner::CreateRenderTarget()
 	if (m_resolveTarget)
 		m_resolveTarget.reset();
 
+	Graphics::TextureFormat txFormat[16] = {Graphics::TEXTURE_RGBA_8888};
 	Graphics::RenderTargetDesc rtDesc{
 		uint16_t(m_size.x), uint16_t(m_size.y),
-		Graphics::TextureFormat::TEXTURE_RGBA_8888,
+		txFormat,
 		Graphics::TextureFormat::TEXTURE_DEPTH, true,
 		uint16_t(Pi::GetApp()->GetGraphicsSettings().requestedSamples)
 	};
@@ -51,7 +52,7 @@ void ModelSpinner::CreateRenderTarget()
 
 	Graphics::RenderTargetDesc resolveDesc{
 		uint16_t(m_size.x), uint16_t(m_size.y),
-		Graphics::TextureFormat::TEXTURE_RGBA_8888,
+		txFormat,
 		Graphics::TextureFormat::TEXTURE_NONE, true
 	};
 

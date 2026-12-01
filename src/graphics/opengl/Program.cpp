@@ -271,6 +271,10 @@ namespace Graphics {
 
 			// TODO: setup fragment output locations from shaderdef attributes
 			glBindFragDataLocation(program, 0, "frag_color");
+			glBindFragDataLocation(program, 1, "frag_color1");
+			glBindFragDataLocation(program, 2, "frag_color2");
+			glBindFragDataLocation(program, 3, "frag_color3");
+			glBindFragDataLocation(program, 4, "frag_color4");
 
 			glLinkProgram(program);
 			success = check_glsl_errors(def.name.c_str(), program);

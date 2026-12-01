@@ -161,9 +161,10 @@ void ViewportWindow::CreateRenderTarget()
 		return;
 	}
 
+	Graphics::TextureFormat txFormat[16] = {Graphics::TEXTURE_RGB_888};
 	Graphics::RenderTargetDesc rtDesc = Graphics::RenderTargetDesc(
 		m_viewportExtents.w, m_viewportExtents.h,
-		Graphics::TextureFormat::TEXTURE_RGB_888,
+		txFormat,
 		Graphics::TextureFormat::TEXTURE_DEPTH, false,
 		GetApp()->GetGraphicsSettings().requestedSamples
 	);
@@ -172,7 +173,7 @@ void ViewportWindow::CreateRenderTarget()
 
 	Graphics::RenderTargetDesc resolveDesc = Graphics::RenderTargetDesc(
 		m_viewportExtents.w, m_viewportExtents.h,
-		Graphics::TextureFormat::TEXTURE_RGB_888,
+		txFormat,
 		Graphics::TextureFormat::TEXTURE_NONE, true
 	);
 
