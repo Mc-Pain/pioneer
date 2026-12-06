@@ -355,7 +355,7 @@ void Camera::Update()
 	m_sortedBodies.sort();
 }
 
-void Camera::Draw(const Body *excludeBody)
+void Camera::Draw()
 {
 	PROFILE_SCOPED()
 
@@ -407,10 +407,6 @@ void Camera::Draw(const Body *excludeBody)
 
 	for (std::list<BodyAttrs>::iterator i = m_sortedBodies.begin(); i != m_sortedBodies.end(); ++i) {
 		BodyAttrs *attrs = &(*i);
-
-		// explicitly exclude a single body if specified (eg player)
-		if (attrs->body == excludeBody)
-			continue;
 
 		// draw something!
 		if (attrs->billboard) {

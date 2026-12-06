@@ -115,7 +115,7 @@ public:
 	const CameraContext *GetContext() const { return m_context.Get(); }
 
 	void Update();
-	void Draw(const Body *excludeBody = nullptr);
+	void Draw();
 
 	// camera-specific light with attached source body
 	class LightSource {
