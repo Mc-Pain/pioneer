@@ -8,6 +8,8 @@ Texture sampler2D texture_specular
 Texture sampler2D texture_glow
 Texture sampler2D texture_normal
 Texture sampler2D texture_position
+Texture sampler2D texture_shadows
+Texture sampler2D texture_depth
 Buffer DrawData binding=1
 
 Vertex "deferred.vert"

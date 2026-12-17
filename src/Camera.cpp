@@ -21,6 +21,8 @@
 
 #include "profiler/Profiler.h"
 
+#include "core/Log.h"
+
 using namespace Graphics;
 
 // if a body would render smaller than this many pixels, just ignore it
@@ -111,6 +113,76 @@ bool Camera::BodyAttrs::sort_BodyAttrs(const BodyAttrs &a, const BodyAttrs &b)
 	return a.camDist > b.camDist;
 }
 
+static void getLightProjectionView(
+	const matrix3x3d &camOrient,
+	matrix4x4d &projection,
+	matrix3x3d &view,
+	const std::vector<vector3d> &corners,
+	const Camera::LightSource &lightSource
+) {
+	vector3d center = vector3d(0.f);
+	for (const vector3d &corner : corners) {
+		//center += corner.xyz();
+	}
+	//center *= (1.f / corners.size());
+
+	double minX = std::numeric_limits<double>::max();
+	double maxX = std::numeric_limits<double>::lowest();
+	double minY = std::numeric_limits<double>::max();
+	double maxY = std::numeric_limits<double>::lowest();
+	double minZ = std::numeric_limits<double>::max();
+	double maxZ = std::numeric_limits<double>::lowest();
+
+	/*
+	Output("Light source position: [%.2f %.2f %.2f]",
+		(vector3d(lightSource.GetLight().GetPosition()) * camOrient.Inverse()).x,
+		(vector3d(lightSource.GetLight().GetPosition()) * camOrient.Inverse()).y,
+		(vector3d(lightSource.GetLight().GetPosition()) * camOrient.Inverse()).z
+	);
+	*/
+
+	view = MathUtil::LookAt(
+		center + camOrient.Inverse() * vector3d(lightSource.GetLight().GetPosition()),
+		center,
+		vector3d(0.0, 1.0, 0.0)
+	);
+
+	for (const vector3d &corner : corners) {
+		const vector3d trf = view * corner * 1e4;
+		minX = std::min(minX, trf.x);
+		maxX = std::max(maxX, trf.x);
+		minY = std::min(minY, trf.y);
+		maxY = std::max(maxY, trf.y);
+		minZ = std::min(minZ, trf.z);
+		maxZ = std::max(maxZ, trf.z);
+	}
+
+	//projection = matrix4x4d::OrthoFrustum(minX, maxX, minY, maxY, minZ, maxZ);
+
+	double border = 10000;
+	projection = matrix4x4d::OrthoFrustum(-border, border, -border, border, -border, border);
+}
+
+static std::vector<vector3d> getFrustumCornersWorldSpace(const matrix4x4d &projection, const matrix4x4d &view)
+{
+	const matrix4x4d inverse = (projection * view).Inverse();
+
+	std::vector<vector3d> frustumCorners;
+	for (unsigned int x = 0; x < 2; ++x)
+	{
+		for (unsigned int y = 0; y < 2; ++y)
+		{
+			for (unsigned int z = 0; z < 2; ++z)
+			{
+				const vector3d pt = inverse * vector3d(2.0f * x - 1.0f, 2.0f * y - 1.0f, 2.0f * z - 1.0f);
+				frustumCorners.push_back(pt);
+			}
+		}
+	}
+
+	return frustumCorners;
+}
+
 Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *renderer) :
 	m_context(context),
 	m_renderer(renderer)
@@ -145,17 +217,37 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 	};
 	m_worldTarget.reset(m_renderer->CreateRenderTarget(rtDesc));
 
-	Effect deferred_shading = AddEffect("deferred", m_renderer->GetRenderTarget());
+	Graphics::TextureFormat txFormatShadow[16] = {Graphics::TEXTURE_RGBA_8888};
+	m_shadowMapTarget.reset(m_renderer->CreateRenderTarget({
+		Uint16(1024),
+		Uint16(1024),
+		txFormatShadow,
+		Graphics::TEXTURE_DEPTH,
+		true
+	}));
+
+	Graphics::TextureFormat txFormatLight[16] = {Graphics::TEXTURE_RGBA_8888};
+	m_lightMapTarget.reset(m_renderer->CreateRenderTarget({
+		Uint16(m_renderer->GetWindowWidth()),
+		Uint16(m_renderer->GetWindowHeight()),
+		txFormatLight,
+		Graphics::TEXTURE_DEPTH,
+		true
+	}));
+
+	Effect deferred_shading = CreateAddEffect("deferred", m_renderer->GetRenderTarget());
 	AddBindings(deferred_shading.material, {
 		std::make_pair("texture_albedo"_hash, m_worldTarget->GetColorTexture(0)),
 		std::make_pair("texture_specular"_hash, m_worldTarget->GetColorTexture(1)),
 		std::make_pair("texture_glow"_hash, m_worldTarget->GetColorTexture(2)),
 		std::make_pair("texture_normal"_hash, m_worldTarget->GetColorTexture(3)),
 		std::make_pair("texture_position"_hash, m_worldTarget->GetColorTexture(4)),
+		std::make_pair("texture_shadows"_hash, m_lightMapTarget->GetColorTexture(0)),
+		std::make_pair("texture_depth"_hash, m_worldTarget->GetDepthTexture())
 	});
 
 	/*
-	Effect bloom_filter = AddEffect("bloom_filter", nullptr);
+	Effect bloom_filter = CreateAddEffect("bloom_filter", nullptr);
 	AddBindings(bloom_filter.material, {
 		std::make_pair("texture0"_hash, m_worldTarget->GetColorTexture())
 	});
@@ -163,7 +255,7 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 	Effect last = bloom_filter;
 	Graphics::Texture *src = bloom_filter.target->GetColorTexture();
 	for (int i = 0; i < 20; ++i) {
-		last = AddEffect("gauss_blur", nullptr);
+		last = CreateAddEffect("gauss_blur", nullptr);
 		AddBindings(last.material, {
 			std::make_pair("texture0"_hash, src)
 		});
@@ -171,18 +263,18 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 		src = last.target->GetColorTexture();
 	}
 
-	Effect chromatic_aberration = AddEffect("chromatic_aberration", nullptr);
+	Effect chromatic_aberration = CreateAddEffect("chromatic_aberration", nullptr);
 	AddBindings(chromatic_aberration.material, {
 		std::make_pair("texture0"_hash, last.target->GetColorTexture())
 	});
 
-	Effect bloom_add = AddEffect("bloom_add", nullptr);
+	Effect bloom_add = CreateAddEffect("bloom_add", nullptr);
 	AddBindings(bloom_add.material, {
 		std::make_pair("texture0"_hash, m_worldTarget->GetColorTexture()),
 		std::make_pair("texture1"_hash, chromatic_aberration.target->GetColorTexture())
 	});
 
-	Effect grayscale = AddEffect("grayscale", m_renderer->GetRenderTarget());
+	Effect grayscale = CreateAddEffect("grayscale", m_renderer->GetRenderTarget());
 	AddBindings(grayscale.material, {
 		std::make_pair("texture0"_hash, bloom_add.target->GetColorTexture())
 	});
@@ -196,7 +288,14 @@ void Camera::AddBindings(Graphics::Material *material, const std::vector<std::pa
 	}
 }
 
-Effect Camera::AddEffect(const char *shader, Graphics::RenderTarget *target)
+Effect Camera::CreateAddEffect(const char *shader, Graphics::RenderTarget *target)
+{
+	Effect effect = CreateEffect(shader, target);
+	AddEffect(effect);
+	return effect;
+}
+
+Effect Camera::CreateEffect(const char *shader, Graphics::RenderTarget *target)
 {
 	if (!target) {
 		Graphics::TextureFormat txFormat[16] = {Graphics::TEXTURE_RGBA_8888};
@@ -228,10 +327,11 @@ Effect Camera::AddEffect(const char *shader, Graphics::RenderTarget *target)
 	rsd.cullMode = Graphics::CULL_NONE;
 	Graphics::Material *material = m_renderer->CreateMaterial(shader, desc, rsd, mesh->GetFormat());
 
-	Effect effect(target, mesh, material);
-	m_effectChain.push_back(effect);
+	return Effect(target, mesh, material);
+}
 
-	return effect;
+void Camera::AddEffect(Effect effect) {
+	m_effectChain.push_back(effect);
 }
 
 static void position_system_lights(Frame *camFrame, Frame *frame, std::vector<Camera::LightSource> &lights)
@@ -433,6 +533,100 @@ void Camera::Draw()
 		illuminationFactor = std::pow(illuminationFactor, 1.5);
 	}
 	SfxManager::RenderAll(m_renderer, rootFrameId, camFrameId, illuminationFactor);
+
+	// render shadow maps
+	std::vector<vector3d> corners = getFrustumCornersWorldSpace(
+		matrix4x4d(m_renderer->GetProjection()),
+		matrix4x4d(m_renderer->GetTransform())
+	);
+
+	m_renderer->SetRenderTarget(m_lightMapTarget.get());
+	m_renderer->ClearScreen();
+	Effect shadowMaps = CreateEffect("shadowmap", m_lightMapTarget.get());
+	AddBindings(shadowMaps.material, {
+		std::make_pair("texture_position"_hash, m_worldTarget->GetColorTexture(4)),
+		std::make_pair("texture_accumulator"_hash, m_lightMapTarget->GetColorTexture(0)),
+		std::make_pair("texture_shadowmap"_hash, m_shadowMapTarget->GetColorTexture(0))
+	});
+	matrix4x4d worldProj = matrix4x4d(m_renderer->GetProjection());
+	matrix4x4d worldView = matrix4x4d(m_renderer->GetTransform());
+
+	Output("World projection matrix:"
+	"[\n"
+	"  [%f %f %f %f]\n"
+	"  [%f %f %f %f]\n"
+	"  [%f %f %f %f]\n"
+	"  [%f %f %f %f]\n"
+	"]\n"
+	"",
+	worldProj[ 0], worldProj[ 1], worldProj[ 2], worldProj[ 3],
+	worldProj[ 4], worldProj[ 5], worldProj[ 6], worldProj[ 7],
+	worldProj[ 8], worldProj[ 9], worldProj[10], worldProj[11],
+	worldProj[12], worldProj[13], worldProj[14], worldProj[15]);
+	Output("World view matrix:"
+	"[\n"
+	"  [%f %f %f %f]\n"
+	"  [%f %f %f %f]\n"
+	"  [%f %f %f %f]\n"
+	"  [%f %f %f %f]\n"
+	"]\n"
+	"",
+	worldView[ 0], worldView[ 1], worldView[ 2], worldView[ 3],
+	worldView[ 4], worldView[ 5], worldView[ 6], worldView[ 7],
+	worldView[ 8], worldView[ 9], worldView[10], worldView[11],
+	worldView[12], worldView[13], worldView[14], worldView[15]);
+
+	for (const LightSource &lightSource : m_lightSources) {
+		matrix3x3d lightView;
+		matrix4x4d lightProj;
+
+		getLightProjectionView(trans2bg.GetOrient(), lightProj, lightView, corners, lightSource);
+
+		Output("Light view matrix:"
+		"[\n"
+		"  [%f %f %f]\n"
+		"  [%f %f %f]\n"
+		"  [%f %f %f]\n"
+		"]\n"
+		"",
+		lightView[ 0], lightView[ 1], lightView[ 2],
+		lightView[ 3], lightView[ 4], lightView[ 5],
+		lightView[ 6], lightView[ 7], lightView[ 8]);
+
+		Output("Light projection matrix:"
+		"[\n"
+		"  [%f %f %f %f]\n"
+		"  [%f %f %f %f]\n"
+		"  [%f %f %f %f]\n"
+		"  [%f %f %f %f]\n"
+		"]\n"
+		"",
+		 lightProj[ 0], lightProj[ 1], lightProj[ 2], lightProj[ 3],
+		 lightProj[ 4], lightProj[ 5], lightProj[ 6], lightProj[ 7],
+		 lightProj[ 8], lightProj[ 9], lightProj[10], lightProj[11],
+		 lightProj[12], lightProj[13], lightProj[14], lightProj[15]);
+
+		m_renderer->SetRenderTarget(m_shadowMapTarget.get());
+		m_renderer->ClearScreen();
+		m_renderer->SetProjection(matrix4x4f(lightProj));
+		m_renderer->SetTransform(matrix4x4f(lightView));
+
+		//m_renderer->SetProjection(m_context->GetProjectionMatrix());
+		//m_renderer->SetTransform(matrix4x4f::Identity);
+
+		for (std::list<BodyAttrs>::iterator i = m_sortedBodies.begin(); i != m_sortedBodies.end(); ++i) {
+			BodyAttrs *attrs = &(*i);
+
+			attrs->body->Render(m_renderer, this, trans2bg.Inverse() * attrs->viewCoords, trans2bg.Inverse() * attrs->viewTransform);
+		}
+
+		m_renderer->SetRenderTarget(m_lightMapTarget.get());
+		m_renderer->SetProjection(matrix4x4f::OrthoFrustum(0, m_renderer->GetWindowWidth(), m_renderer->GetWindowHeight(), 0, 0, 1));
+		m_renderer->SetTransform(matrix4x4f::Identity);
+		m_renderer->DrawMesh(shadowMaps.mesh, shadowMaps.material);
+	}
+	m_renderer->SetProjection(m_context->GetProjectionMatrix());
+	m_renderer->SetTransform(matrix4x4f::Identity);
 
 	for (auto effect : m_effectChain) {
 		m_renderer->SetRenderTarget(effect.target);

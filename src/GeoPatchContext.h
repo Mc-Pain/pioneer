@@ -13,7 +13,7 @@
 #include <deque>
 
 // maximumpatch depth
-#define GEOPATCH_MAX_DEPTH 15
+#define GEOPATCH_MAX_DEPTH 25
 
 class GeoPatchContext : public RefCounted {
 public:

@@ -4,7 +4,7 @@
 #include "Color.h"
 #include "vector3.h"
 
-#define DENSITY_STEPS 255
+#define DENSITY_STEPS 15
 
 struct AtmosphereParameters {
 	float atmosRadius;

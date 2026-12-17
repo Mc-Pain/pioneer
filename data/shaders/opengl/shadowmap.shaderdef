@@ -1,0 +1,12 @@
+## Copyright © 2008-2026 Pioneer Developers. See AUTHORS.txt for details
+## Licensed under the terms of the GPL v3. See licenses/GPL-3.txt
+
+Shader shadowmap
+
+Texture sampler2D texture_position
+Texture sampler2D texture_accumulator
+Texture sampler2D texture_shadowmap
+Buffer DrawData binding=1
+
+Vertex "shadowmap.vert"
+Fragment "shadowmap.frag"

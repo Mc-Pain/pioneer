@@ -427,6 +427,7 @@ void GeoSphere::Render(Graphics::Renderer *renderer, const matrix4x4d &modelView
 	//Update material parameters
 	SetMaterialParameters(trans, radius, shadows, m_atmosphereParameters);
 
+	/*
 	if (m_atmosphereMaterial.Valid() && m_atmosphereParameters.atmosDensity > 0.0) {
 		// make atmosphere sphere slightly bigger than required so
 		// that the edges of the pixel shader atmosphere jizz doesn't
@@ -435,6 +436,7 @@ void GeoSphere::Render(Graphics::Renderer *renderer, const matrix4x4d &modelView
 			m_atmosphereParameters.atmosRadius * 1.02,
 			m_atmosphereMaterial);
 	}
+	*/
 
 	Color ambient;
 	Color &emission = m_surfaceMaterial->emissive;

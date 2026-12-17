@@ -15,9 +15,18 @@ in float dist;
 
 in vec3 varyingEyepos;
 in vec3 varyingNormal;
+
 in vec4 vertexColor;
+in vec4 vertexSpec;
+in vec4 vertexGlow;
+in vec3 vertexNorm;
+in vec3 vertexPos;
 
 out vec4 frag_color;
+out vec4 frag_color1;
+out vec4 frag_color2;
+out vec3 frag_color3;
+out vec3 frag_color4;
 
 uniform float PatchDetailFrequency;
 
@@ -47,9 +56,11 @@ void main(void)
 #endif
 
 	frag_color = final;
+	frag_color1 = vertexSpec;
 #ifdef TERRAIN_WITH_LAVA
-	frag_color += vertexColor;
+	frag_color2 = vertexGlow;
 #endif
 
-	frag_color = toSRGB(1 - exp(-frag_color));
+	frag_color3 = vertexNorm;
+	frag_color4 = vertexPos;
 }

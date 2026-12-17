@@ -11,9 +11,12 @@ uniform sampler2D densityLUT;
 uniform sampler2D scatterLUT;
 
 in vec4 varyingEyepos;
-in vec4 vertexColor;
 
 out vec4 frag_color;
+out vec4 frag_color1;
+out vec4 frag_color2;
+out vec3 frag_color3;
+out vec3 frag_color4;
 
 void main(void)
 {
@@ -54,4 +57,8 @@ void main(void)
 	vec4 color = vec4(specularHighlight.rgb, 1.0) * 20;
 
 	frag_color = toSRGB(1 - exp(-color));
+    frag_color1 = vec4(0.f);
+    frag_color2 = vec4(0.f);
+    frag_color3 = vec3(0.f);
+    frag_color4 = vec3(0.f);
 }
