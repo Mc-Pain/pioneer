@@ -130,9 +130,9 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 		Graphics::TextureBuilder::Billboard("textures/planet_billboard.dds").GetOrCreateTexture(m_renderer, "billboard"));
 
 	Graphics::TextureFormat txFormat[16] = {
-		Graphics::TEXTURE_RGBA_8888,
-		Graphics::TEXTURE_RGBA_8888,
-		Graphics::TEXTURE_RGBA_8888,
+		Graphics::TEXTURE_RGBA32F,
+		Graphics::TEXTURE_RGBA32F,
+		Graphics::TEXTURE_RGBA32F,
 		Graphics::TEXTURE_RGBA32F,
 		Graphics::TEXTURE_RGBA32F,
 	};
@@ -199,7 +199,7 @@ void Camera::AddBindings(Graphics::Material *material, const std::vector<std::pa
 
 Effect Camera::CreateEffect(const char *shader, Graphics::RenderTarget *target) {
 	if (!target) {
-		Graphics::TextureFormat txFormat[16] = {Graphics::TEXTURE_RGBA_8888};
+		Graphics::TextureFormat txFormat[16] = {Graphics::TEXTURE_RGBA32F};
 		target = m_renderer->CreateRenderTarget({
 			Uint16(m_renderer->GetWindowWidth()),
 			Uint16(m_renderer->GetWindowHeight()),
