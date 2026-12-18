@@ -11,20 +11,29 @@ uniform sampler2D densityLUT;
 uniform sampler2D scatterLUT;
 
 in vec4 varyingEyepos;
-in vec4 vertexColor;
 
 out vec4 frag_color;
+out vec4 frag_color1;
+out vec4 frag_color2;
+out vec3 frag_color3;
+out vec3 frag_color4;
 
 void main(void)
 {
+	frag_color = vec4(0.f);
+	frag_color1 = vec4(0.f);
+	frag_color2 = vec4(0.f);
+	frag_color3 = vec3(0.f);
+	frag_color4 = vec3(0.f);
+
 	vec3 eyenorm = normalize(varyingEyepos.xyz);
 	vec3 specularHighlight = vec3(0.0);
 
-    vec2 atmosDist  = raySphereIntersect(geosphereCenter, eyenorm, geosphereAtmosTopRad);
+	vec2 atmosDist  = raySphereIntersect(geosphereCenter, eyenorm, geosphereAtmosTopRad);
 	// Invalid ray, skip shading this pixel
 	// (can improve performance when spatially coherent)
 	if (atmosDist.x == 0.0 && atmosDist.y == 0.0) {
-		frag_color = vec4(0.0);
+		frag_color2 = vec4(0.0);
 		return;
 	}
 
@@ -47,11 +56,11 @@ void main(void)
 		vec3 lightPosAU = uLight[i].position.xyz / AU;
 		float intensity = 1.f / dot(lightPosAU, lightPosAU); // magic to avoid calculating length and then squaring it
 
-		specularHighlight += calculateAtmosphereColor(planet, atmosphere, toLinear(uLight[i].diffuse), lightDir, vec3(0.0), eyenorm, uneclipsed, densityLUT, scatterLUT) * intensity;
+		specularHighlight += calculateAtmosphereColor(planet, atmosphere, uLight[i].diffuse, lightDir, vec3(0.0), eyenorm, uneclipsed, densityLUT, scatterLUT) * intensity;
 	}
 #endif
 
 	vec4 color = vec4(specularHighlight.rgb, 1.0) * 20;
 
-	frag_color = toSRGB(1 - exp(-color));
+	frag_color2 = color;
 }
