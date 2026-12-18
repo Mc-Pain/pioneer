@@ -145,7 +145,7 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 	};
 	m_worldTarget.reset(m_renderer->CreateRenderTarget(rtDesc));
 
-	Effect deferred_shading = AddEffect("deferred", m_renderer->GetRenderTarget());
+	Effect deferred_shading = CreateEffect("deferred", nullptr);
 	AddBindings(deferred_shading.material, {
 		std::make_pair("texture_albedo"_hash, m_worldTarget->GetColorTexture(0)),
 		std::make_pair("texture_specular"_hash, m_worldTarget->GetColorTexture(1)),
@@ -153,6 +153,7 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 		std::make_pair("texture_normal"_hash, m_worldTarget->GetColorTexture(3)),
 		std::make_pair("texture_position"_hash, m_worldTarget->GetColorTexture(4)),
 	});
+	AddEffect(deferred_shading);
 
 	/*
 	Effect bloom_filter = AddEffect("bloom_filter", nullptr);
@@ -196,8 +197,7 @@ void Camera::AddBindings(Graphics::Material *material, const std::vector<std::pa
 	}
 }
 
-Effect Camera::AddEffect(const char *shader, Graphics::RenderTarget *target)
-{
+Effect Camera::CreateEffect(const char *shader, Graphics::RenderTarget *target) {
 	if (!target) {
 		Graphics::TextureFormat txFormat[16] = {Graphics::TEXTURE_RGBA_8888};
 		target = m_renderer->CreateRenderTarget({
@@ -229,9 +229,12 @@ Effect Camera::AddEffect(const char *shader, Graphics::RenderTarget *target)
 	Graphics::Material *material = m_renderer->CreateMaterial(shader, desc, rsd, mesh->GetFormat());
 
 	Effect effect(target, mesh, material);
-	m_effectChain.push_back(effect);
-
 	return effect;
+}
+
+void Camera::AddEffect(Effect effect)
+{
+	m_effectChain.push_back(effect);
 }
 
 static void position_system_lights(Frame *camFrame, Frame *frame, std::vector<Camera::LightSource> &lights)

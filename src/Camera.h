@@ -109,7 +109,8 @@ private:
 class Camera {
 public:
 	Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *renderer);
-	Effect AddEffect(const char *shader, Graphics::RenderTarget *target);
+	Effect CreateEffect(const char *shader, Graphics::RenderTarget *target);
+	void AddEffect(Effect effect);
 	void AddBindings(Graphics::Material *material, const std::vector<std::pair<size_t, Graphics::Texture *>> tex_bindings);
 
 	const CameraContext *GetContext() const { return m_context.Get(); }
