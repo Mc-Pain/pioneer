@@ -209,6 +209,8 @@ private:
 
 	std::vector<Effect> m_effectChain;
 	std::unique_ptr<Graphics::RenderTarget> m_worldTarget;
+	std::unique_ptr<Graphics::RenderTarget> m_deferredTarget;
+	std::unique_ptr<Graphics::Material> m_hdrMaterial;
 };
 
 #endif

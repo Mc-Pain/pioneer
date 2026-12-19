@@ -106,6 +106,7 @@ namespace Graphics {
 	class Texture : public RefCounted {
 	public:
 		const TextureDescriptor &GetDescriptor() const { return m_descriptor; }
+		void SetMipmaps(const unsigned int mipmaps) { m_descriptor.numberOfMipMaps = mipmaps; }
 
 		virtual void Update(const void *data, const vector2f &pos, const vector3f &dataSize, TextureFormat format, const unsigned int numMips = 0) = 0;
 		virtual void Update(const void *data, const vector3f &dataSize, TextureFormat format, const unsigned int numMips = 0)

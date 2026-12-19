@@ -546,7 +546,11 @@ namespace Graphics {
 				// reset back to the highest mip level
 				glTexParameteri(m_target, GL_TEXTURE_BASE_LEVEL, 0);
 				glBindTexture(m_target, 0);
+
+				// https://registry.khronos.org/OpenGL/extensions/ARB/ARB_texture_non_power_of_two.txt
+				SetMipmaps(int(1 + floor(log2(std::max(descriptor.dataSize.x, descriptor.dataSize.y)))));
 			}
+			CHECKERRORS();
 		}
 
 	} // namespace OGL

@@ -155,6 +155,26 @@ Camera::Camera(RefCountedPtr<CameraContext> context, Graphics::Renderer *rendere
 	});
 	AddEffect(deferred_shading);
 
+	// hack to generate mipmap texture
+	Graphics::TextureDescriptor texturedesc(
+		Graphics::TEXTURE_RGBA32F,
+		vector3f(m_renderer->GetWindowWidth(), m_renderer->GetWindowHeight(), 0.0f),
+		vector2f(m_renderer->GetWindowWidth(), m_renderer->GetWindowHeight()),
+		LINEAR_CLAMP,
+		true, // mipmap
+		false,
+		false,
+		0, Graphics::TEXTURE_2D);
+	deferred_shading.target->SetColorTexture(m_renderer->CreateTexture(texturedesc), 0);
+	m_deferredTarget.reset(deferred_shading.target);
+
+	Effect hdr = CreateEffect("hdr", m_renderer->GetRenderTarget());
+	AddBindings(hdr.material, {
+		std::make_pair("texture_linear"_hash, deferred_shading.target->GetColorTexture(0))
+	});
+	m_hdrMaterial.reset(hdr.material);
+	AddEffect(hdr);
+
 	/*
 	Effect bloom_filter = AddEffect("bloom_filter", nullptr);
 	AddBindings(bloom_filter.material, {
@@ -436,6 +456,12 @@ void Camera::Draw()
 		illuminationFactor = std::pow(illuminationFactor, 1.5);
 	}
 	SfxManager::RenderAll(m_renderer, rootFrameId, camFrameId, illuminationFactor);
+
+	// ugly hack to get mean exposure, don't see any better approaches
+	m_deferredTarget->GetColorTexture(0)->BuildMipmaps();
+	const unsigned int mipmaps = m_deferredTarget->GetColorTexture(0)->GetDescriptor().numberOfMipMaps;
+
+	m_hdrMaterial->SetPushConstant("mipmaps"_hash, int(mipmaps));
 
 	for (auto effect : m_effectChain) {
 		m_renderer->SetRenderTarget(effect.target);
