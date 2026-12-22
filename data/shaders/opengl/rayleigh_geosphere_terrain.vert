@@ -12,7 +12,11 @@ uniform sampler2D scatterLUT;
 
 out vec3 varyingEyepos;
 out vec3 varyingNormal;
-out vec4 vertexColor;
+out vec4 vertexDiff;
+out vec4 vertexSpec;
+out vec4 vertexGlow;
+out vec3 vertexNorm;
+out vec3 vertexPos;
 
 out vec2 texCoord0;
 out float dist;
@@ -20,7 +24,7 @@ out float dist;
 void main(void)
 {
 	gl_Position = matrixTransform();
-	vertexColor = a_color;
+	vertexDiff = a_color;
 	varyingEyepos = vec3(uViewMatrix * a_vertex);
 	varyingNormal = normalize(normalMatrix() * a_normal);
 
@@ -42,8 +46,19 @@ void main(void)
 	vec4 planet = vec4(geosphereCenter, geosphereRadius);
 	vec4 atmosphere = vec4(geosphereCenter, geosphereAtmosTopRad);
 
-	vec4 terrainColor = vec4(0.f);
+	vec4 sumTerrainDiff = vec4(0.f);
+	vec4 sumTerrainSpec = vec4(0.f);
+	vec4 sumTerrainGlow = vec4(0.f);
 	vec4 atmosphereColor = vec4(0.f);
+
+	// add lava glow
+#ifdef TERRAIN_WITH_LAVA
+    if ( vertexDiff.r > 0.4 && vertexDiff.g < 0.2 && vertexDiff.b < 0.4 ) {
+        sumTerrainGlow.xyz = 3.0 * vertexDiff.xyz * (vertexDiff.r + vertexDiff.g + vertexDiff.b);
+    } else {
+        sumTerrainGlow.xyz = material.emission.xyz;
+    }
+#endif // TERRAIN_WITH_LAVA
 
 	for (int i=0; i<NUM_LIGHTS; ++i) {
 		vec3 terrainDiffIn = vec3(0.f);
@@ -55,18 +70,13 @@ void main(void)
 		float uneclipsed = clamp(calcUneclipsed(eclipse, NumShadows, V, L), 0.0, 1.0);
 		CalcPlanetDiffuse(diff, uLight[i].diffuse, L, tnorm, uneclipsed);
 
-		vec3 lightPosAU = uLight[i].position.xyz / AU;
-		// Pioneer uses a LDR pipeline without automatic exposure control, so
-		// inverse-square falloff would make most distant planets impossible to
-		// see.
-		float intensity = 1.f / length(lightPosAU);
-
-		vec4 lightColor = toLinear(uLight[i].diffuse);
+		vec4 lightColor = uLight[i].diffuse;
 
 		// start with diffuse terrain color
-		vec3 terrain = vertexColor.xyz * lightColor.xyz * uneclipsed * max(0.f, dot(L, tnorm)) * intensity;
-
-		lightColor *= intensity;
+		vec3 terrainDiff = vec3(0.f);
+		vec3 terrainSpec = vec3(0.f);
+		vec3 terrainGlow = vec3(0.f);
+		terrainDiff = vertexDiff.xyz * lightColor.xyz * max(0.f, dot(L, tnorm));
 
 		// TODO: this should compute inscattering + A/B transmittance and pass
 		// as a varying to fragment shader so we can run Blinn-Phong lighting
@@ -79,46 +89,48 @@ void main(void)
 
 #ifdef ATMOSPHERE
 		// Atmospheric outscattering along the ray between the light source to the point on terrain
-		terrain *= calculateRayTransmittance(P, L, scatterLUT);
+		terrainDiff *= calculateRayTransmittance(P, L, scatterLUT);
 
 #ifdef TERRAIN_WITH_WATER
 		//water only for specular
-		if (vertexColor.b > 0.05 && vertexColor.r < 0.05) {
+		if (vertexDiff.b > 0.05 && vertexDiff.r < 0.05) {
 			// TODO: this could be replaced with calculateRayInscattering, but there is a slight visual difference. Need to track down the cause.
 			waterSpecular = calculateAtmosphereColor(planet, atmosphere, lightColor, reflect(L, V), (P - geosphereCenter) * geosphereRadius, eyenorm, uneclipsed, densityLUT, scatterLUT);
+			terrainSpec += vec3(1.f);
 		}
 #endif // TERRAIN_WITH_WATER
 
 		// Water has no diffuse reflection, and is fully specular.
 		// TODO: this formulation is likely incorrect, this needs to be Blinn-Phong (N dot H) * (inscattering + direct light * transmittance)
-		terrain = terrain * step(waterSpecular, vec3(0)) + waterSpecular * 20;
+		terrainDiff += terrainDiff * step(waterSpecular, vec3(0)) + waterSpecular * 20;
 #endif // ATMOSPHERE
-
-		// add lava glow
-#ifdef TERRAIN_WITH_LAVA
-		if ( vertexColor.r > 0.4 && vertexColor.g < 0.2 && vertexColor.b < 0.4 ) {
-			terrain += 3.0 * vertexColor.xyz * (vertexColor.r + vertexColor.g + vertexColor.b);
-		} else {
-			terrain += material.emission.xyz;
-		}
-#endif // TERRAIN_WITH_LAVA
 
 #ifdef ATMOSPHERE
 		// some light is again lost in atmosphere
-
 		vec2 opticalDistance = vec2(0);
 		vec3 inscattering = calculateRayInscattering(opticalDistance, P, -eyenorm, dist * geosphereInvRadius, L, lightColor.xyz, densityLUT, scatterLUT);
 
 		// Apply the optical transmittance of the terrain -> view vector to our accumulated light
-		terrain *= calcTransmittance(opticalDistance);
+		terrainDiff *= calcTransmittance(opticalDistance);
 		// And add the (pre-damped) inscattering over the same length. We multiply by 4 to fake multiple scattering.
-		terrain += inscattering * 4;
-
+		terrainGlow += inscattering * 20;
 #endif // ATMOSPHERE
 
-		terrainColor.xyz += terrain;
+		vec3 lightPosAU = uLight[i].position.xyz / AU;
+		// Pioneer uses a LDR pipeline without automatic exposure control, so
+		// inverse-square falloff would make most distant planets impossible to
+		// see.
+		float intensity = 1.f / length(lightPosAU);
+
+		sumTerrainDiff.xyz += terrainDiff * uneclipsed * intensity;
+		sumTerrainSpec.xyz += terrainSpec * uneclipsed * intensity;
+		sumTerrainGlow.xyz += terrainGlow * uneclipsed * intensity;
 	}
 
-	vertexColor = terrainColor;
+	vertexDiff = sumTerrainDiff;
+	vertexSpec = sumTerrainSpec;
+	vertexGlow = sumTerrainGlow;
+	vertexNorm = varyingNormal;
+	vertexPos = varyingEyepos;
 #endif // (NUM_LIGHTS > 0)
 }
