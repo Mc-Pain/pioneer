@@ -161,7 +161,7 @@ void processLight(const in vec3 a, const in vec3 b, inout vec2 iDensity, inout v
 		vec3 color1 = color1R + color1M;
 
 		// after scattering
-		vec3 color2 = color1 * exp(-(betaR * iDensity.x + betaM * iDensity.y));
+		vec3 color2 = color1 * exp(-(betaR * iDensity.x + betaM * iDensity.y)) * uneclipsed;
 
 		iDensity += deltaDensity;
 		color += (intersect.y > 0.f) ? vec3(0.f) : color2;
