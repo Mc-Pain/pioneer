@@ -19,17 +19,16 @@ in vec2 texCoord0;
 #ifdef VERTEXCOLOR
 in vec4 vertexColor;
 #endif
-#if (NUM_LIGHTS > 0)
 in vec3 eyePos;
 in vec3 normal;
 #ifdef MAP_NORMAL
 	in vec3 tangent;
 	in vec3 bitangent;
 #endif
+
 #ifdef HEAT_COLOURING
 	uniform sampler2D heatGradient;
 #endif // HEAT_COLOURING
-#endif // (NUM_LIGHTS > 0)
 
 // Use raw OpenGL uniforms here similar to push constants,
 // as a payload for small per-draw data that would otherwise
@@ -38,6 +37,10 @@ uniform vec4 lightIntensity;
 uniform vec4 heatingNormal;
 
 out vec4 frag_color;
+out vec4 frag_color1;
+out vec4 frag_color2;
+out vec3 frag_color3;
+out vec3 frag_color4;
 
 void getSurface(inout Surface surf)
 {
@@ -64,18 +67,12 @@ void getSurface(inout Surface surf)
 #endif
 	surf.shininess = material.shininess;
 
-#if (NUM_LIGHTS > 0)
-//directional lighting
 #ifdef MAP_NORMAL
 	vec3 bump = (texture(texture6, texCoord0).xyz * 2.0) - vec3(1.0);
 	mat3 tangentFrame = mat3(tangent, bitangent, normal);
 	surf.normal = tangentFrame * bump;
 #else
 	surf.normal = normal;
-#endif
-#else
-	// pointing directly at the viewer
-	surf.normal = vec3(0, 0, 1);
 #endif
 	surf.normal = normalize(surf.normal);
 
@@ -108,56 +105,19 @@ void main(void)
 		discard;
 #endif
 
-//directional lighting
-#if (NUM_LIGHTS > 0)
-	//ambient only make sense with lighting
-	vec3 diffuse = scene.ambient.xyz * surface.color.xyz;
-	vec3 specular = vec3(0.0);
-	float intensity[4] = float[](
-		lightIntensity.x,
-		lightIntensity.y,
-		lightIntensity.z,
-		lightIntensity.w
-	);
-
-	for (int i=0; i<NUM_LIGHTS; ++i) {
-		BlinnPhongDirectionalLight(uLight[i], intensity[i], surface, eyePos, diffuse, specular);
-	}
-
-#if 0
-	// sturnclaw: toying with spherical gaussian indirect lighting.
-	// Enable the ifdef and change the values below to play with it.
-	SGaussian cosineLobe = CosineLobeSG(surface.normal);
-
-	SGaussian lightingLobe;
-	lightingLobe.Axis = mat3(uViewMatrix) * normalize(vec3(0, 1, 0.5));
-	lightingLobe.Amplitude = vec3(1.0, 0.75, 0.6) / vec3(2.5);
-	lightingLobe.Sharpness = 8.0;
-
-	SGaussian atmosphereLobe;
-	atmosphereLobe.Axis = mat3(uViewMatrix) * normalize(vec3(0, 1, 0.5));
-	atmosphereLobe.Amplitude = vec3(1.0, 1.0, 0.9) / vec3(32.0);
-	atmosphereLobe.Sharpness = 0.5;
-
-	vec3 brdf = vec3(1) / PI;
-	diffuse += brdf * max(SGInnerProduct(lightingLobe, cosineLobe), 0.0);
-	diffuse += brdf * max(SGInnerProduct(atmosphereLobe, cosineLobe), 0.0);
-#endif
-
-	vec3 final_color = diffuse * surface.ambientOcclusion + surface.emissive + specular;
-	frag_color = vec4(final_color, surface.color.w);
+	frag_color = vec4(surface.color.xyz, 1.f);
+	frag_color1 = vec4(surface.specular.xyz, 1.f);
+	frag_color2 = vec4(surface.emissive.xyz, 1.f);
+	frag_color3 = surface.normal;
+	frag_color4 = eyePos;
 
 #ifdef HEAT_COLOURING
-	if (heatingNormal.a > 0.0)
-	{
-		float dphNn = clamp(dot(heatingNormal.xyz, surface.normal), 0.0, 1.0);
-		float heatDot = heatingNormal.a * (dphNn * dphNn * dphNn);
-		vec4 heatColour = texture(heatGradient, vec2(heatDot, 0.5)); //heat gradient blend
-		frag_color.rgb = frag_color.rgb + heatColour.rgb; // override surface color based on heat color
-	}
+if (heatingNormal.a > 0.0)
+{
+	float dphNn = clamp(dot(heatingNormal.xyz, surface.normal), 0.0, 1.0);
+	float heatDot = heatingNormal.a * (dphNn * dphNn * dphNn);
+	vec4 heatColour = texture(heatGradient, vec2(heatDot, 0.5)); //heat gradient blend
+	frag_color2 += vec4(heatColour.rgb, 1.f); // override surface color based on heat color
+}
 #endif // HEAT_COLOURING
-
-#else
-	frag_color = surface.color;
-#endif
 }

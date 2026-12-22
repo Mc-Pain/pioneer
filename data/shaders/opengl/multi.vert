@@ -12,13 +12,11 @@ out vec2 texCoord0;
 #ifdef VERTEXCOLOR
 out vec4 vertexColor;
 #endif
-#if (NUM_LIGHTS > 0)
 out vec3 eyePos;
 out vec3 normal;
 #ifdef MAP_NORMAL
 	out vec3 tangent;
 	out vec3 bitangent;
-#endif
 #endif
 
 void main(void)
@@ -31,7 +29,6 @@ void main(void)
 	texCoord0 = a_uv0.xy;
 #endif
 
-#if (NUM_LIGHTS > 0)
 	mat3 uNormalMatrix = normalMatrix();
 #ifdef USE_INSTANCING
 	eyePos = vec3(uViewMatrix * (a_transform * a_vertex));
@@ -47,7 +44,5 @@ void main(void)
 		tangent = uNormalMatrix * a_tangent;
 		bitangent = uNormalMatrix * cross(a_normal, a_tangent);
 	#endif
-#endif
-
 #endif
 }
