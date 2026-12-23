@@ -16,12 +16,17 @@ void main(void)
 
     // this is really dumb
     vec3 mean_pixel = vec3(0.f);
+    float max_intensity = 0.f;
     ivec2 size = textureSize(texture_linear, 4);
     for (int x = 0; x < size.x; ++x) {
         for (int y = 0; y < size.y; ++y) {
-            mean_pixel += texelFetch(texture_linear, ivec2(x, y), 4).rgb / (size.x * size.y);
+            vec3 pixel_color = texelFetch(texture_linear, ivec2(x, y), 4).rgb;
+            mean_pixel += pixel_color / (size.x * size.y);
+            max_intensity = max(dot(pixel_color, vec3(0.2126, 0.7152, 0.0722)), max_intensity);
         }
     }
-    float intensity = clamp(dot(mean_pixel, vec3(0.2126, 0.7152, 0.0722)), 1e-4, 1e4);
-    exposure = 0.1f / intensity;
+    //float intensity = clamp(dot(mean_pixel, vec3(0.2126, 0.7152, 0.0722)), 1e-4, 1e4);
+    //exposure = 0.1f / intensity;
+
+    exposure = clamp(1 / max_intensity, 1e-4, 1e4);
 }
