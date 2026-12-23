@@ -405,8 +405,6 @@ void Camera::Draw()
 		m_lightSources.push_back(LightSource(0, light));
 	}
 
-	Pi::game->GetSpace()->GetBackground()->Draw(trans2bg);
-
 	{
 		std::vector<Graphics::Light> rendererLights;
 		rendererLights.reserve(m_lightSources.size());
@@ -427,6 +425,8 @@ void Camera::Draw()
 
 	m_renderer->SetRenderTarget(m_worldTarget.get());
 	m_renderer->ClearScreen();
+
+	Pi::game->GetSpace()->GetBackground()->Draw(trans2bg);
 
 	for (std::list<BodyAttrs>::iterator i = m_sortedBodies.begin(); i != m_sortedBodies.end(); ++i) {
 		BodyAttrs *attrs = &(*i);
